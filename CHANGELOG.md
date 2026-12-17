@@ -20,6 +20,9 @@ First stable release.
   used to make the heartbeat run almost continuously. ([#5])
 - Talk tallies and variables no longer lag behind during constant pack activity. Redraws are now throttled
   instead of debounced. ([#4])
+- Replies from the previous base that arrive after the connection settings change are now ignored. Before this, a
+  late failure could show Connection Failure on the new connection, and a late heartbeat could write the old
+  base's status into the new one.
 
 ### Changed
 

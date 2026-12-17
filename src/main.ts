@@ -178,6 +178,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			this.#checkVersion(device.version)
 			this.#apply({ ...change, structure: true })
 		} catch (err) {
+			if (api !== this.api) return // config changed while loading
 			this.log('error', `Loading state from the base failed: ${(err as Error).message}`)
 			this.#setStatus(InstanceStatus.ConnectionFailure, `Cannot load state from ${this.config.host}`)
 			this.schedule(5000, () => void (this.socketConnected && !this.state.ready && this.#fullRefresh()))
@@ -185,9 +186,12 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	async #pollDevice(): Promise<void> {
-		if (!this.api) return
+		const api = this.api
+		if (!api) return
 		try {
-			const { change, rebooted } = this.state.setDevice(await this.api.deviceLiveStatus())
+			const status = await api.deviceLiveStatus()
+			if (api !== this.api) return // config changed while waiting
+			const { change, rebooted } = this.state.setDevice(status)
 			if (rebooted) {
 				this.log('warn', 'Base rebooted (uptime went backwards), reloading state')
 				this.state.ready = false
@@ -195,6 +199,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			}
 			this.#apply(change)
 		} catch (err) {
+			if (api !== this.api) return
 			if (!this.socketConnected)
 				this.#setStatus(InstanceStatus.ConnectionFailure, `No response from ${this.config.host}`)
 			this.log('debug', `Heartbeat failed: ${(err as Error).message}`)
